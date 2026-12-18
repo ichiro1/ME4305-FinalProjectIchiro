@@ -1,4 +1,4 @@
-**[ME 4305 project portfolio]([https://ichiro1.github.io/ME4305-FinalProjectIchiro/](https://ichiro1.github.io/ME4305-FinalProjectIchiro/))**
+**[ME 4305 project portfolio](https://ichiro1.github.io/ME4305-FinalProjectIchiro/)**
 
 # Final Code Project for Mechatronics 2 (ME4305)
 By Ichiro Suzuki  
