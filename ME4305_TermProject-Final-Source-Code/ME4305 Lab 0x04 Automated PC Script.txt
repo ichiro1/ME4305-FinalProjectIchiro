@@ -1,0 +1,39 @@
+Opening COM6 at 115200 baud
+Sending command: d
+Serial message: >: d
+Serial message: Input duty cycle as a percent %:
+Sending duty cycle: 40
+Serial message: 40
+Serial message: Duty cycle set to 40.0%
+Sending command: p
+Waiting for a CSV header and data
+Serial message: User input:
+Serial message: Invalid character '
+Serial message: '. Press h for the help menu or input valid character:
+Serial message: User input:
+Serial message: >: p
+Serial message: Port Motor
+Serial message: Open-loop response:
+CSV header received: Command, Supply Voltage [V], Time [ms], Position [rad], Velocity [rad/s]
+Saved 40 valid data rows to 2026-10-07_16-32-51_port_motor_serial_response.csv
+Saved plot to 2026-10-07_16-32-51_port_motor_serial_response.png
+Sending command: d
+Serial message: User input:
+Serial message: >: d
+Serial message: Input duty cycle as a percent %:
+Sending duty cycle: 40
+Serial message: 40
+Serial message: Duty cycle set to 40.0%
+Sending command: s
+Waiting for a CSV header and data
+Serial message: User input:
+Serial message: Invalid character '
+Serial message: '. Press h for the help menu or input valid character:
+Serial message: User input:
+Serial message: >: s
+Serial message: Starboard Motor
+Serial message: Open-loop response:
+CSV header received: Command, Supply Voltage [V], Time [ms], Position [rad], Velocity [rad/s]
+Saved 40 valid data rows to 2026-10-07_16-32-54_starboard_motor_serial_response.csv
+Saved plot to 2026-10-07_16-32-54_starboard_motor_serial_response.png
+PS C:\Users\Jacob\OneDrive - Cal Poly\Desktop\Mechatronics_II_Fall_2026> 
