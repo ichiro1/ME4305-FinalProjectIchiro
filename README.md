@@ -1,7 +1,6 @@
-# Lab 0x08 Code Audit Checkpoint
-By Jacob Stout  
-Created: 11/3/2026  
-Modified: 11/3/2026
+# Final Code Project for Mechatronics 2 (ME4305)
+By ichiro Suzuki  
+Modified: 12/17/2026
 
 ## Important Notes:
 #### Romi's directions are defined as:  
@@ -15,10 +14,7 @@ Wheel velocities are in rad/s
 Units are commented within the code below most of the relevant variables and values
 
 #### Misc:
-
-Currently Romi can only change lanes to the left, but the code should be structured in a way that this can be easily modified for this to be a variable.
-
-It would still be good if a better data collection system was implemented.
+Main precedes TaskAuto, and the program officially "starts" 5 seconds after turning on. 
 
 ## Task Mapping:
 
@@ -27,12 +23,17 @@ TaskMotor: This task owns the motor and encoder drivers. This is where the motor
 TaskLine: This task owns the line sensor driver. This is where the line sensor control loop is, and where all line-following operations are carried out.  
 TaskChangeLane: This task owns the IMU driver. This is where the IMU sensor control loop is, and where all IMU and dead-reckoning operations are carried out.  
 
+## New Tasks:
+TaskGarage: Comes after losing the linefollow, wwns the specific combination of steps required to navigate through the metal garage area after CP#2. Includes encoder-based 90 degree turns, and a Limit Switch Bump.
+TaskCup: Task comes sequentially after TaskGarage. Includes sensing to detect lines, push cup to certain amount, back up, and return back to line follow for slalom.
+TaskAuto: Task owns several different booleans (flags) that are set and cleared in succession to tell the robot which part of the course they are in, and what other taskstate to run after main. 
+
 ## Drivers:
 
 Motor driver: This can be called to enable, disable, and set the effort of the motor.  
 Encoder driver: This can be called to update the encoder, get the position, get the velocity and zero the encoder.  
 Line sensor driver: This can be called to read the raw data, average the read data, implement normalization and clipping for an individual channel, normalize all the channels, find the centroid, and calibrate the sensors.  
-IMU driver: This can be called to read the register, configure the axes, get the euler angles, get the yaw rate, set the mode to IMU mode or configuration mode, set the output units to be in radians, get the calibration status, get the calibration reading, and get the calibration writing.  
+IMU driver: This can be called to read the register, configure the axis, get the euler angles, get the yaw rate, set the mode to IMU mode or configuration mode, set the output units to be in radians, get the calibration status, get the calibration reading, and get the calibration writing.  
 
 ## Supporting Files:
 
@@ -44,44 +45,54 @@ Line calibration main: This is the code that is copy and pasted onto Romi's main
 IMU calibration: These functions can be called to validate the calibration, save the calibration as a .json file, and load the calibration.  
 IMU calibration main: This is the code that is copy and pasted onto Romi's main when a IMU calibration needs to be run.  
 
+#### Design Strategy and Implementation
+Before programming, pseudocode and new FSM diagrams were created to create a basic schematic for the necessary steps required to finish the program.
+Two of the tasks, TaskGarage and TaskCup are procedures for the new obstacles in the main course. The TaskAuto acts as a MasterMind after main.py is executed to make sure the right programs work.
+From CP#0 to #1, runs the line-follow and lane_change to the right. #1 to #2 finishes with the lane changes and continues to follow the line.
+After #2, a Task for the Garage runs, after the line is lost. Reculculate using the encoder and IMU sensing to make sure that we are parallel with the garage. 
+Turn 90 degrees, and run into the wall. Once the limit switches are bumped and clicked, stop moving forward. Move slightly back, do another 90 deg turn to the left in conjunction with the IMU.
+The program continues to move forward until the black bar is detected. Task Garage should end here, and Task Cup should begin.
+Task Cup begins with another left 90deg, after which it moves a set amount forward. The idea is to have the cup catch in between the limit switches for a straight push.
+The robot will move backwards, turn right, line_follow and then turn another right to get towards CP#4. Task Cup should end here.
+Use the line_follow setup once again to revolve once completely through CP#4A-D. Use the encoder to detect when the heading gets back to the original value at the beginning CP#A, and should end this task.
+Move forward a small set amount. Begin the slalom with an altered Ki, Kp, Kd, and setpoint values. Proceed all the way to CP#7.
+After CP#7 is reached, move backwards. Have a slightly left inclination to ensure that the robot returns to the right way. 
+
 ## Startup
-1. Upon turning Romi on and plugging it from its Shoe of Brian to a computer, PuTTY should be opened on COM6
-2. Ctrl + c and Ctrl + d should then be pressed in that order. This will restart the code so that a the code starts with reset initialization variables.
-3. The Closed-Loop Interface will appear, and for a line-following or change-lane test the gains and base velocities should be set in this order with ` ` denoting what should be entered on the keyboard:
-    1. Set K_p (proportional motor gain) `K` `p` `0.5` Press Enter Key
-    2. Set K_i (integral motor gain) `K` `i` `0.5` Press Enter Key
-    3. Set K_line_p (proportional line-following gain) `K` `L` `0.5` Press Enter Key
-    4. Set K_change_p (proportional change-lane gain) `K` `c` `1.5` Press Enter Key
-    5. Set the base velocity (the possible range is -25 to 25) `v` `4` Press Enter Key
-4. Press `h` to see the Closed-Loop Interface again
+1. Place the robot in the designated beginning point CP#0. Find the black switch on the bottom left-hand corner to start whenever.
+2. Upon turning Romi on, we are using the serial button for the program to start. This is due to the fact that the standard switch that is being used is not on this version of the Romi robot
+3. After a 5000ms delay within main, commands the TaskAuto to begin running any other important tasks to begin to the first CP#1 with an adjusted right lane change. 
 
 ## Run a trial
+1. When running a trial, DO NOT use the switch to power the Robot on, due to differences in this Romi robot and to prevent code issues.
 
-1. Press `c` to go to the Continuous Control Menu
+#### Program Sequence:
+1. After the 5sec delay after turning on, program begins with a right-lane change.
+2. program continues to follow the line, until a certain point at which the line is LOST. Clear flag for line follow, set the flag to begin TaskGarage.
+3. TaskGarage readjusts heading of Romi to be a 90 degree perpindicularly with IMU sensing. Turn a right 90deg until the robot hits the limit switches in the wall program runs slowly to ensure lower innacuracies.
+3. Program backs up, turns left, and continues following the black line until a point. TaskGarage flag cleared, TaskCup set.
+4. TaskCup runs: Turns left 90 deg, moves forward certain # of revolutions. The limit switches create a natural blockade to push the cup forward to desired looction, then backs up to line.
+5. Turns another right 90 degrees. Before the CP#3 is reached, program turns line following flag on and off momentarily. 90 degree turns with encoder checks are done in between this sequence.
+6. TaskCup cleared, Revolving line_follow is used for a 360 circle. 
+7. A complete revolution is detected with IMU sensing. After which, for 100ms, Romi moves forward and sets slalom sequence without line-following to begin the slalom.
+8. Ending turns veer slightly to the left at the end, to help find the correct line to follow at the end. After the Romi robot first reaches #7, the Robot moves forward, then moves backwards to return to CP#8/0.
 
-Note: From this menu line following and/or a change lane can be commanded. The trial run can also be commanded to stop at any time during the runs by pressing `x`. Before any run has been commenced an `x` can also be pressed to go back to the Closed-Loop Interface menu without doing a run.
-
-#### To run Line-following:
-1. Press `L` to command Romi to indefinitey follow a line until an `x` is pressed by the user
-
-Once `x` has been pressed, the metadata will print above the data from the trial run, and the user will be back in the wait for user input state (Closed-Loop Interface entry) again. Press `h` to see the menu options.
-
-#### To run Change lane:
-1. Either immediately press `c` to command a change lane to the left or press `L` to follow a line and then press `c` when desired to make it change lanes at that point.
-2. The lane change will end and Romi will stop when Romi hits a black bar at the end of the line or an `x` is pressed.
-
-Once this happens the metadata will print above the data from the trial run, and the user will be back in the wait for user input state (Closed-Loop Interface entry) again. Press `h` to see the menu options.
 
 ## How to Run a Calibration:
-For line following or IMU calibration, each of the respective calibration and calibration_main files for each of those should be used on Romi.
+For line following and IMU calibration, each of the respective calibration procedures is done at the very beginning within main, while the 5000ms delay is occuring. 
 
 ## Values Specific to this Robot:
-All pins are specific to how the ones on this Romi were configured.  
-The known velocity range with these batteries is -25 rad/s to 25 rad/s.  
-The Show of Brian VCP port is working on this Romi. 
+Different parts of the program run at different speeds. Ki, Kp, and Kd values are set accordingly to what should be appropriate to the program.
+TaskGarage requires extra precision to make sure that Romi does not get stuck anywhere. 
 
-## Verification Checks
-When the steps are followed above for both a line-following and change lane request, Romi should function as described above, and stop when it hits the black bar or an `x` is pressed. This is essentially the meeting of both the Lab 0x06 test and Lab 0x07 test.
 
-## Current Points of Failure:
-The most frequent point of failure is data collection not having the RAM storage to accumulate the amount of data intended to be collected. The amount of data that is able to be collected was hopefully improved by refactoring the code and getting rid of unneeded sections to increase total RAM.
+## Verification Checks, Controllability and Observer
+When the steps are followed above for both a line-following and change lane request, Romi should function as described above, and stop when it hits the black bar. 
+The program runs with an integrated observe to double-check and verify that the velocity values match to what is expected. The observer predicts (based on current values and velocity setpoints) how quickly program
+is moving. Total values are changed. 
+
+## Points of Unpredictability or Failure Points
+The program currently has some trouble when two parts of a line converges, namely at the line_folloowing for the CP#4 circle, and the converging backend at the CP#7.
+As can be seen within the recordings and during testing, it can be noticed that the program quickly oscillates back and forth while sensing both lines as they come together. 
+A more elegant solution for this problem (if given more time to make the program work better) is to have the program with reduced gain values (Kp or Kd) to reduce the speed at which the wheels are switching back and forth. 
+Additionally, this program takes its time to run and ensure that the program works correctly. At the very end, the program has a natural left-learning priority while the wheels move backwards from CP#7 to #8.
