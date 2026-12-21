@@ -58,7 +58,7 @@ The sequence describes the team's documented strategy. The official recording an
 
 The application separates communication, sensing, motor control, and course behaviors into tasks. The project README describes `TaskAuto` as coordinating behaviors through flags, while the motor tasks handle motor and encoder access. Line following, lane changes, garage navigation, and the cup maneuver each have their own task responsibilities.
 
-  <img src="{{ '/assets/images/CloseLoopDiagram.png' | relative_url }}" alt="CLD">
+<img src="{{ '/assets/images/CloseLoopDiagram.png' | relative_url }}" alt="CLD">
 
 
 | Component | Role described in the project README |
@@ -81,6 +81,7 @@ IMU calibration main: This is the code that is copy and pasted onto Romi's main 
 
 ## Design Strategy and Implementation
 Before programming, pseudocode and new FSM diagrams were created to create a basic schematic for the necessary steps required to finish the program.
+
 Two of the tasks, TaskGarage and TaskCup are procedures for the new obstacles in the main course. The TaskAuto acts as a MasterMind after main.py is executed to make sure the right programs work.
 From CP#0 to #1, runs the line-follow and lane_change to the right. #1 to #2 finishes with the lane changes and continues to follow the line.
 After #2, a Task for the Garage runs, after the line is lost. Reculculate using the encoder and IMU sensing to make sure that we are parallel with the garage. 
@@ -98,7 +99,7 @@ After CP#7 is reached, move backwards. Have a slightly left inclination to ensur
 3. After a 5000ms delay within main, commands the TaskAuto to begin running any other important tasks to begin to the first CP#1 with an adjusted right lane change. 
 
 ## Run a trial
-1. When running a trial, DO NOT use the switch to power the Robot on, due to differences in this Romi robot and to prevent code issues. Use the on/off input button instead. The program will execute through main, and then segway into TaskAuto after a certain time period.
+When running a trial, DO NOT use the switch to power the Robot on, due to differences in this Romi robot and to prevent code issues. Use the on/off input button instead. The program will execute through main, and then segway into TaskAuto after a certain time period.
 
 ## Program Sequence:
 1. After the 5sec delay after turning on, program begins with a right-lane change within the **taskauto**.
@@ -113,11 +114,13 @@ After CP#7 is reached, move backwards. Have a slightly left inclination to ensur
 
 
 ## How to Run a Calibration:
-For line following and IMU calibration, each of the respective calibration procedures is done at the very beginning within main, while the 5000ms delay is occuring. 
+For line following and IMU calibration, each of the respective calibration procedures is done at the very beginning within main. 
+The files for the IMU and line do not need to be run separately, and should work just fine unless testing is wanted for one specific area. 
 
 ## Values Specific to this Robot:
 Different parts of the program run at different speeds. Ki, Kp, and Kd values are set accordingly to what should be appropriate to the program.
 TaskGarage requires extra precision to make sure that Romi does not get stuck anywhere. 
+Any of the 90deg rotations are done with left and right motors at half speed, (3) or (-3).
 
 
 ## Verification Checks, Controllability and Observer
