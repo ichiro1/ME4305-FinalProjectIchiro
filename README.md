@@ -40,4 +40,4 @@ Before letting PuTTy execute, once the USB is plugged into the Nucleo board (top
 
 The wiring diagram for the Encoders, Motor Drivers, IMU Sensors, and Limit Switches are provided in the main branch. Use this as a reference on how to wire up the rest of the program. Shown below (and found in docs/assets/images) is the Pinout diagram for all of the necessary wires required to get the program up and running.
 
-<img src="{{ 'docs/assets/images/pinoutDiagram.png' | relative_url }}" alt="Pinout">
+<img src="docs/assets/images/pinoutDiagram.png" alt="Pinout">
