@@ -7,6 +7,10 @@ title: Autonomous Romi
   <img src="{{ '/assets/images/romi1.webp' | relative_url }}" alt="Romi robot with its controller and wiring">
   <img src="{{ '/assets/images/romi2.webp' | relative_url }}" alt="Romi robot showing its bump sensor assembly">
   <img src="{{ '/assets/images/romi3.webp' | relative_url }}" alt="Romi robot showing its chassis and sensors">
+  <img src="{{ '/assets/images/FSM1.png' | relative_url }}" alt="FSM1">
+  <img src="{{ '/assets/images/FSM2.png' | relative_url }}" alt="FSM2">
+  <img src="{{ '/assets/images/CloseLoopDiagram.png' | relative_url }}" alt="CLD">
+  <img src="{{ '/assets/images/gametrack.png' | relative_url }}" alt="TRACK">
 </div>
 
   # Final Code Project for Mechatronics 2 (ME4305)
