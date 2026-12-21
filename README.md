@@ -5,11 +5,11 @@ By Ichiro Suzuki
 Modified: 12/17/2026
 
 This README has the basic documentation for the programs required in the repository to run the Romi Robot through a test track successfully. 
-PLEASE look at the finalTestBranch fork for the most up-to-date files to use to execute the code. 
+The main branch include the most up-to-date files and refactored codebase to run on the robot.
 
 
 ##Code Running Procedure
-
+IN THE CASE that one would want to use the finalTestBranch fork to test the Romi Robot:
 To run the programs, the robot must have these files to be flashed onto it:
 
 <ul>
