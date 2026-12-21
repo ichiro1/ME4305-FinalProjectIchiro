@@ -19,15 +19,18 @@ from ME4305_Motor_Class import MotorDriver
 from ME4305_Encoder_Class import Encoder
 from linesensor import LineSensor
 from IMU_driver import BNO055
+from bumpsensor import BumpSensor
 #................................................
 
 #................................................
 # Tasks
 
 from taskmotor import TaskMotor
-from taskuser import TaskUser
 from taskline import taskline
 from taskchangelane import TaskChangeLane
+from taskcup import TaskCup
+from taskgarage import TaskGarage
+from taskauto import TaskAuto
 #................................................
 
 #................................................
@@ -35,7 +38,7 @@ from taskchangelane import TaskChangeLane
 
 from cell import Cell
 from closedloop import DiscretePI
-from observer import Observer, Ao, Bo
+#from observer import Observer, Ao, Bo
 #................................................
 
 #................................................
@@ -75,6 +78,11 @@ PERIOD_TASKUSER = 0   # ms
 PERIOD_TASKLINE = 30   # ms
 # Set period for taskchangelane
 PERIOD_TASKCHANGELANE = 40  # ms
+# Set period for TaskGarage
+PERIOD_TASKGARAGE = 40  # ms
+# Set period for TaskCup
+PERIOD_TASKCUP = 40  # ms
+PERIOD_TASKAUTO = 40 # ms
 #................................................
 
 #................................................
@@ -86,10 +94,10 @@ RUNTIME = 2000 # ms
 RUNTIME_CONTINUOUS = 4000 # ms
 
 # The ROWS vars are the same as data_count but just variable based on other things
-ROWS_PORT = (RUNTIME // PERIOD_PORT) + 1                               
-ROWS_STARBOARD = (RUNTIME // PERIOD_STARBOARD) + 1
-ROWS_CONTINUOUS_PORT = (RUNTIME_CONTINUOUS // PERIOD_PORT) + 1
-ROWS_CONTINUOUS_STARBOARD = (RUNTIME_CONTINUOUS // PERIOD_STARBOARD) + 1
+ROWS_PORT = 0 #(RUNTIME // PERIOD_PORT) + 1                               
+ROWS_STARBOARD = 0#(RUNTIME // PERIOD_STARBOARD) + 1
+ROWS_CONTINUOUS_PORT = 0#(RUNTIME_CONTINUOUS // PERIOD_PORT) + 1
+ROWS_CONTINUOUS_STARBOARD = 0#(RUNTIME_CONTINUOUS // PERIOD_STARBOARD) + 1
 
 #///
 # Start with ROWS data points  # Not actually used as a shared task variable but keeping as a Cell variable for now
@@ -112,6 +120,14 @@ COLUMNS_CONTINUOUS = 7
 #///
 collect_array_continuous_port = Cell(array('f', (0.0 for _ in range(ROWS_CONTINUOUS_PORT * COLUMNS_CONTINUOUS))))
 collect_array_continuous_starboard = Cell(array('f', (0.0 for _ in range(ROWS_CONTINUOUS_STARBOARD * COLUMNS_CONTINUOUS))))
+
+# Standalone operation parameters
+STANDALONE = True
+START_DELAY = 3000    # ms
+START_VELOCITY = 4  # rad/s
+
+if not STANDALONE:
+    from taskuser import TaskUser
 #................................................
 
 #................................................
@@ -135,15 +151,15 @@ ser_VCP = USB_VCP()
 # Max speed should be around 25 rad/s, so if it starts to drop then it might mean the 
 # batteries are dying/need to be recharged BUT make sure to put them away after charging them
 # Port
-K_p_port = Cell(1)
-K_i_port = Cell(1)
+K_p_port = Cell(0.5)
+K_i_port = Cell(0.5)
 desired_vel_port = Cell(0)     # rad/s
 actual_vel_port = Cell(0)
 delta_t_port = Cell(0)
 V_sat_port = Cell(0)
 # Starboard
-K_p_starboard = Cell(1)
-K_i_starboard = Cell(1)
+K_p_starboard = Cell(0.75)
+K_i_starboard = Cell(0.5)
 desired_vel_starboard = Cell(0)
 actual_vel_starboard = Cell(0)
 delta_t_starboard = Cell(0)
@@ -155,13 +171,14 @@ print_flag_both = Cell(0)
 line_following = Cell(0)
 # This will be for taskline to communicate with taskmotor to start when initial velocities have been calculated
 line_ready = Cell(0)
+line_event = Cell(0)  # 0 = none, 1 = line lost, 2 = black bar
 data_count_continuous_port = Cell(0)
 data_count_continuous_starboard = Cell(0)
 stop_continuous = Cell(0)
-K_line_p = Cell(0)
+K_line_p = Cell(0.95)
 base_velocity = Cell(0)      # rad/s
 line_centroid = Cell(None)   # None means centroid unavailable
-ROWS_LINE = (RUNTIME // PERIOD_TASKLINE) + 1
+ROWS_LINE = 0 if STANDALONE else (RUNTIME // PERIOD_TASKLINE) + 1
 COLUMNS_LINE = 2
 data_count_line = Cell(0)
 collect_line_array = Cell(
@@ -172,17 +189,37 @@ collect_line_array = Cell(
 
 change_lane = Cell(0)
 end_check = Cell(0)
-K_change_p = Cell(0)
+K_change_p = Cell(1)
 
-# for steering individually between taskline and tasklanechange
-# 0 = no active steering
-# 1 = line following
-# 2 = lane change
+# Circular loop maneuver variables
+loop_start = Cell(0)
+loop_done = Cell(0)
+
+# Steering ownership
+# 0 = No active steering
+# 1 = TaskLine
+# 2 = TaskChangeLane
+# 3 = TaskGarage
+# 4 = TaskCup
+# 5 = TaskAuto direct finish control
 steering_mode = Cell(0)
+auto_drive = Cell(0)
 #COLUMNS_LINE = Cell(0)               # This is equal to the number of different data values wanted like position, velocity, etc. but for the line following
 #^^ think this should instead just be COLUMNS but have something in main be able to be set thats the line following data types you want, and then in TaskUser
 # when line following is selected it should set COLUMNS equal to the length of the Cell variable that was set in main that determines how many different data value
 # types we want to collect for the test. This makes it much more streamlined and automated and not hardcoding different column values into the task objects
+
+# Garage Maneuver Variables
+garage_start = Cell(0)
+garage_done = Cell(0)
+k_garage_p = Cell(5)
+ROMI_LENGTH = 163 # mm
+
+# Cup Maneuver Variables
+cup_start = Cell(0)
+cup_done = Cell(0)
+k_cup_p = Cell(3) 
+
 #................................................
 
 #................................................
@@ -270,16 +307,25 @@ REMOVE = Cell(0)
 
 # Port
 closedloop_port = DiscretePI()
+actual_port_pos = Cell(0.0)
 # Starboard
 closedloop_starboard = DiscretePI()
+actual_starboard_pos = Cell(0.0)
 #................................................
 # Motor State Observers
 
-# Port
-port_observer = Observer(Ao, Bo)
+if USE_OBSERVER:
 
-# Starboard
-starboard_observer = Observer(Ao, Bo)
+    from observer import Observer, Ao, Bo
+
+    port_observer = Observer(Ao, Bo)
+    starboard_observer = Observer(Ao, Bo)
+
+else:
+
+    port_observer = None
+    starboard_observer = None
+#................................................
 
 #................................................
 # Line Sensor/taskline
@@ -287,7 +333,8 @@ starboard_observer = Observer(Ao, Bo)
 line_sensor = LineSensor(Pin.cpu.C5, Pin.cpu.C0, Pin.cpu.B1, Pin.cpu.C1, Pin.cpu.C4, Pin.cpu.B0, Pin.cpu.A7,
                          Pin.cpu.A4, Pin.cpu.A6, Pin.cpu.A1, Pin.cpu.C3, Pin.cpu.A0, Pin.cpu.C2)
 task_line = taskline(line_sensor, line_following, stop_continuous, base_velocity, K_line_p, desired_vel_port, desired_vel_starboard,
-                 line_centroid, collect_line_array, data_count_line, ROWS_LINE, COLUMNS_LINE, white, black, line_ready, end_check, steering_mode)
+                 line_centroid, collect_line_array, data_count_line, ROWS_LINE, COLUMNS_LINE, white, black, line_ready, end_check, steering_mode, loop_start, 
+                 loop_done, imu, actual_port_pos, actual_starboard_pos, line_event)
 #................................................
 
 #................................................
@@ -298,6 +345,22 @@ task_change_lane = TaskChangeLane(imu, change_lane, line_following, end_check, s
 #................................................
 
 #................................................
+# Bump Sensor/taskgarage
+bump_starboard = BumpSensor(Pin.cpu.B7, Pin.cpu.H0, Pin.cpu.H1)
+bump_port = BumpSensor(Pin.cpu.B15, Pin.cpu.B14, Pin.cpu.B13)
+task_garage = TaskGarage(desired_vel_port, desired_vel_starboard, line_following, stop_continuous, steering_mode, garage_start, garage_done, base_velocity,
+                         actual_port_pos, actual_starboard_pos, k_garage_p, imu, bump_port, bump_starboard, line_sensor, end_check, white, black, ROMI_LENGTH)
+#................................................
+
+#................................................
+# TaskCup
+
+task_cup = TaskCup(cup_start, imu, line_following, end_check, steering_mode, k_cup_p, desired_vel_port, desired_vel_starboard, base_velocity, actual_vel_port,
+                    actual_vel_starboard, actual_port_pos, actual_starboard_pos, stop_continuous, cup_done)
+
+#................................................
+
+#................................................
 # Motor drivers, Encoder drivers, and TaskMotors
 
 # Port
@@ -305,24 +368,27 @@ port_motor = MotorDriver(Pin.cpu.B9, Pin.cpu.B8, Pin.cpu.C9, motor_tim, 4)
 port_encoder = Encoder(port_encoder_timer, Pin.cpu.B4, Pin.cpu.B5)
 port_task_mot = TaskMotor(port_encoder, port_motor, effort_port, closedloop_port, print_flag_port, data_count_port, data_count_continuous_port, 
                           collect_array_continuous_port, ROWS_CONTINUOUS_PORT, COLUMNS_CONTINUOUS, V_sat_port, K_p_port, K_i_port, desired_vel_port, actual_vel_port,
-                          V_MAX, V_MIN, PERIOD_PORT, line_following, stop_continuous, line_ready, line_centroid, change_lane, port_observer, USE_OBSERVER)
+                          V_MAX, V_MIN, PERIOD_PORT, line_following, stop_continuous, line_ready, line_centroid, change_lane, port_observer, USE_OBSERVER,
+                          actual_port_pos, cup_start, garage_start, auto_drive)
 
 # Starboard
 starboard_motor = MotorDriver(Pin.cpu.B6, Pin.cpu.B12, Pin.cpu.C8, motor_tim, 1)
 starboard_encoder = Encoder(starboard_encoder_timer, Pin.cpu.C6, Pin.cpu.C7)
-starboard_task_mot = TaskMotor(starboard_encoder, starboard_motor, effort_starboard, closedloop_starboard, print_flag_starboard, data_count_starboard, 
-                                data_count_continuous_starboard, collect_array_continuous_starboard, ROWS_CONTINUOUS_STARBOARD, COLUMNS_CONTINUOUS, V_sat_starboard, 
-                                K_p_starboard, K_i_starboard, desired_vel_starboard, actual_vel_starboard, V_MAX, V_MIN, PERIOD_STARBOARD, line_following, 
-                                stop_continuous, line_ready, line_centroid, change_lane, starboard_observer, USE_OBSERVER)
+starboard_task_mot = TaskMotor(starboard_encoder, starboard_motor, effort_starboard, closedloop_starboard, print_flag_starboard, data_count_starboard,
+                               data_count_continuous_starboard, collect_array_continuous_starboard, ROWS_CONTINUOUS_STARBOARD, COLUMNS_CONTINUOUS, V_sat_starboard,
+                               K_p_starboard, K_i_starboard, desired_vel_starboard, actual_vel_starboard, V_MAX, V_MIN, PERIOD_STARBOARD, line_following,
+                               stop_continuous, line_ready, line_centroid, change_lane, starboard_observer, USE_OBSERVER, actual_starboard_pos, cup_start, garage_start, auto_drive)
 #................................................
 
 #................................................
 # TaskUser
 
-task_user = TaskUser(print_flag_port, print_flag_starboard, print_flag_both, ROWS_PORT, ROWS_STARBOARD, ser_VCP, desired_vel_port, 
-                     desired_vel_starboard, K_i_starboard, K_p_starboard, K_i_port, K_p_port, K_line_p, K_change_p, 
-                 PERIOD_PORT, PERIOD_STARBOARD, PERIOD_TASKUSER, PERIOD_TASKLINE, RUNTIME, COLUMNS, line_following, 
-                 change_lane, stop_continuous, end_check, base_velocity, collect_line_array, data_count_line, COLUMNS_LINE, ROWS_LINE)
+if not STANDALONE:
+
+    task_user = TaskUser(print_flag_port, print_flag_starboard, print_flag_both, ROWS_PORT, ROWS_STARBOARD, ser_VCP, desired_vel_port, desired_vel_starboard,
+                         K_i_starboard, K_p_starboard, K_i_port, K_p_port, K_line_p, K_change_p, PERIOD_PORT, PERIOD_STARBOARD, PERIOD_TASKUSER, PERIOD_TASKLINE,
+                         RUNTIME, COLUMNS, line_following, change_lane, stop_continuous, end_check, base_velocity, collect_line_array,
+                         data_count_line, COLUMNS_LINE, ROWS_LINE, cup_start, k_cup_p, garage_start, k_garage_p, cup_done, garage_done)
 #................................................
 #------------------------------------------------
 
@@ -332,53 +398,117 @@ def main():
 
     # Create Generator objects
     port_gen_mot = port_task_mot.run()
-    task_user_gen = task_user.run()
     starboard_gen_mot = starboard_task_mot.run()
     taskline_gen = task_line.run()
     taskchangelane_gen = task_change_lane.run()
+    taskgarage_gen = task_garage.run()
+    taskcup_gen = task_cup.run()
     
 
     # Task Instance # 1
     # Add the task to the scheduler's task list so that it can be iterated
-    cotask.task_list.append(cotask.Task(port_gen_mot, name="Port TaskMotor", priority=3, period=PERIOD_PORT, profile=True))     # the period is in ms
+    cotask.task_list.append(cotask.Task(port_gen_mot, name="Port TaskMotor", priority=3, period=PERIOD_PORT, profile=False))     # the period is in ms
 
     # Task Instance # 2
     # Add the task to the scheduler's task list so that it can be iterated
-    cotask.task_list.append(cotask.Task(task_user_gen, name="TaskUser", priority=0, period=PERIOD_TASKUSER, profile=True))     # the period is in ms
+    if not STANDALONE:
+
+        task_user_gen = task_user.run()
+        cotask.task_list.append(
+        cotask.Task(
+            task_user_gen,
+            name="TaskUser",
+            priority=0,
+            period=PERIOD_TASKUSER,
+            profile=False
+        )
+    )
 
     # Task Instance # 3
     # Add the task to the scheduler's task list so that it can be iterated
-    cotask.task_list.append(cotask.Task(starboard_gen_mot, name="Starboard TaskMotor", priority=4, period=PERIOD_STARBOARD, profile=True))     # the period is in ms
+    cotask.task_list.append(cotask.Task(starboard_gen_mot, name="Starboard TaskMotor", priority=4, period=PERIOD_STARBOARD, profile=False))     # the period is in ms
 
     # Task Instance # 4
     # Add the task to the scheduler's task list so that it can be iterated
-    cotask.task_list.append(cotask.Task(taskline_gen, name = "Taskline", priority = 2, period = PERIOD_TASKLINE, profile = True))
+    cotask.task_list.append(cotask.Task(taskline_gen, name = "Taskline", priority = 2, period = PERIOD_TASKLINE, profile = False))
 
     # Task Instance # 5
     # Add the task to the scheduler's task list so that it can be iterated
     cotask.task_list.append(
-    cotask.Task(taskchangelane_gen, name="TaskChangeLane", priority=1, period=PERIOD_TASKCHANGELANE, profile=True)
+    cotask.Task(taskchangelane_gen, name="TaskChangeLane", priority=1, period=PERIOD_TASKCHANGELANE, profile=False)
+                            )
+    # Task Instance # 6
+    cotask.task_list.append(
+    cotask.Task(taskgarage_gen, name="TaskGarage", priority = 1, period = PERIOD_TASKGARAGE, profile = False)
+                            )
+    # Task Instance # 7
+    cotask.task_list.append(
+    cotask.Task(taskcup_gen, name="TaskCup", priority=1, period=PERIOD_TASKCUP, profile=False)
                             )
 
+    # try:
+    #     while True:
+
+    #         # Run the scheduler which will call 'next()' on each task when it
+    #         #   needs to be dispatched
+    #         cotask.task_list.pri_sched()
+                
+    # except KeyboardInterrupt:
+    #     # Cleanup/shutdown code
+    #     port_motor.disable()
+    #     starboard_motor.disable()
+    #     print(cotask.task_list.profile())
+
+    # # cleanup code in case an error or something else other than KeyboardInterrupt happens
+    # finally:
+    #     # Cleanup/shutdown code
+    #     port_motor.disable()
+    #     starboard_motor.disable()
+    #     print(cotask.task_list)
+
+    # try:
+    #     while True:
+    #         cotask.task_list.pri_sched()
+
+    # except KeyboardInterrupt:
+    #     pass
+
+    # finally:
+    #     port_motor.disable()
+    #     starboard_motor.disable()
+    #     print("Motors disabled.")
+
+    #................................................
+    # Task Instance # 8: Autonomous Supervisor
+    if STANDALONE:
+
+        stop_continuous.value = 1
+        task_auto = TaskAuto(line_following, line_ready, change_lane,
+                             stop_continuous, end_check, steering_mode,
+                             line_event, base_velocity, desired_vel_port,
+                             desired_vel_starboard, actual_port_pos,
+                             actual_starboard_pos, START_DELAY, START_VELOCITY,
+                             garage_start, garage_done, cup_start, cup_done,
+                             loop_start, loop_done, imu, auto_drive)
+
+        cotask.task_list.append(
+            cotask.Task(task_auto.run(), name="TaskAuto", priority=0,
+                        period=PERIOD_TASKAUTO, profile=False)
+        )
+
     try:
+
         while True:
 
-            # Run the scheduler which will call 'next()' on each task when it
-            #   needs to be dispatched
             cotask.task_list.pri_sched()
-                
-    except KeyboardInterrupt:
-        # Cleanup/shutdown code
-        port_motor.disable()
-        starboard_motor.disable()
-        print(cotask.task_list.profile())
 
-    # cleanup code in case an error or something else other than KeyboardInterrupt happens
+    except KeyboardInterrupt:
+        pass
+
     finally:
-        # Cleanup/shutdown code
+
         port_motor.disable()
         starboard_motor.disable()
-        print(cotask.task_list)
 
 if __name__ == "__main__":                            # If the name of the file being run is main, then run the function main
 

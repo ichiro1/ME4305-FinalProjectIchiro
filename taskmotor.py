@@ -18,55 +18,58 @@ from time import sleep_ms, ticks_us, ticks_diff, ticks_ms
 
 class TaskMotor:
 
-    def __init__(self, encoder, motor, effort, closedloop, print_flag, data_count, data_count_continuous, collect_array_continous, rows, COLUMNS, V_sat, K_p: float, 
-                 K_i: float, desired_vel: float, actual_vel: float, V_MAX: float, V_MIN: float, PERIOD: float, line_following, stop_continuous, line_ready, 
-                 line_centroid, change_lane, observer, USE_OBSERVER):
+    def __init__(self, encoder, motor, effort, closedloop, print_flag, data_count, data_count_continuous, collect_array_continous, rows, COLUMNS, V_sat,
+                 K_p: float, K_i: float, desired_vel: float, actual_vel: float, V_MAX: float, V_MIN: float,PERIOD: float, line_following, stop_continuous,
+                 line_ready, line_centroid, change_lane, observer, USE_OBSERVER, actual_pos, cup_start, garage_start, auto_drive):
 
-        # K_p: float, K_i: float, desired_vel: float, actual_vel: float, V_MAX: float, V_MIN: float, period: float
-
-        # Attributes
-        self._encoder = encoder
-        self._motor = motor
-        self._effort = effort
+        #.................................................
+        # Controller Attributes
         self._closedloop = closedloop
         self._observer = observer
         self._USE_OBSERVER = USE_OBSERVER
-
-        # This tells taskmotor to run its test
-        # This is set by taskmotor and tells taskuser that it's done with its collecting and taskuser can now print              
-        self._print_flag = print_flag                    
-        self._data_count = data_count
-        # this is the array data points are stored serially in            
-        self._collect_array_continuous = collect_array_continous
-        self._rows = rows
-        self._COLUMNS = COLUMNS
-        # Attributes that mainly interact with the controller
-        self._V_sat = V_sat    
-        #///           
         self._K_p = K_p        
         self._K_i = K_i
+        self._V_MAX = V_MAX   # [V]
+        self._V_MIN = V_MIN   # [V]
+        self._V_sat = V_sat   # [V]
+
+        #.................................................
+        # Motor Attributes
+        self._motor = motor
+        self._effort = effort
         self._desired_vel = desired_vel
         self._actual_vel = actual_vel
-        self._V_MAX = V_MAX                 # V
-        self._V_MIN = V_MIN                 # V
-        self._PERIOD = PERIOD               # ms 
+        self._encoder = encoder
 
-        #///
-        # Both attributes
+        #.................................................
+        # Line Following Attributes
         self._line_following = line_following
-        self._data_count_continuous = data_count_continuous
-        #self._COLUMNS_LINE = COLUMNS_LINE
-        # ^^ getting rid of COLUMNS_LINE, look at note in main underneath it in there
-        self._stop_continuous = stop_continuous
-        #///
-
         self._line_ready = line_ready
         self._line_centroid = line_centroid
 
-        # Lane Change Variables
+        #.................................................
+        # Lane Change/Cup/Garage Attributes
         self._change_lane = change_lane
+        self._actual_pos = actual_pos
+        self._cup_start = cup_start
+        self._garage_start = garage_start
+        self._auto_drive = auto_drive
 
+        #.................................................
+        # Data Collection Attributes
+        self._print_flag = print_flag                    
+        self._data_count = data_count
+        self._collect_array_continuous = collect_array_continous
+        self._rows = rows
+        self._COLUMNS = COLUMNS
+        self._data_count_continuous = data_count_continuous
 
+        #.................................................
+        # General Attributes
+        self._PERIOD = PERIOD  # [ms]
+        self._stop_continuous = stop_continuous
+
+        #.................................................
         # Identify states with their values
         self._S0_init = 0
         self._S2_wait = 2
@@ -99,8 +102,13 @@ class TaskMotor:
 
                 # Zero the encoder position so wherever it currently is positioned at starts as the datum
                 self._encoder.zero()
+
+                # Initialize shared encoder measurements
+                self._actual_pos.value = 0.0
+                self._actual_vel.value = 0.0
+
                 # Turn off the motor before each trial is run
-                self._motor.disable()                                                
+                self._motor.disable()  
 
                 #/// These below might be redundant with whats under on=1 in Collect
                 # Set the motor effort for the trial but don't enable() the motor yet
@@ -114,19 +122,67 @@ class TaskMotor:
                 # Change state to State 2 (Wait for trigger)
                 self._state = self._S2_wait
 
-            #------------------------------------------------
+            # 
+            # #------------------------------------------------
 
+            # # State 2 Wait
+            # elif self._state == self._S2_wait:
+
+            #     if self._stop_continuous.value == 0 and (
+            #         (self._line_following.value == 1 and
+            #         self._line_ready.value == 1)
+            #         or self._change_lane.value == 1
+            #         or self._cup_start.value == 1
+            #         or self._garage_start.value == 1
+            #     ):
+
+            #         self._on = 1
+            #         self._encoder.zero()
+
+            #         # Synchronize shared measurements
+            #         self._actual_pos.value = 0.0
+            #         self._actual_vel.value = 0.0
+
+            #         self._state = self._S3_continuous_control
+
+            # #------------------------------------------------
+
+            #------------------------------------------------
             # State 2 Wait
+
             elif self._state == self._S2_wait:
+
+                #.................................................
+                # Update Encoder Measurements
+
+                self._encoder.update()
+
+                # Actual angular position [rad]
+                self._actual_pos.value = (
+                    self._encoder.get_position()
+                )
+
+                # Actual angular velocity [rad/s]
+                self._actual_vel.value = (
+                    self._encoder.get_velocity()
+                )
+
+                #.................................................
+                # Check for Task Activation
 
                 if self._stop_continuous.value == 0 and (
                     (self._line_following.value == 1 and
-                    self._line_ready.value == 1)
+                     self._line_ready.value == 1)
                     or self._change_lane.value == 1
+                    or self._cup_start.value == 1
+                    or self._garage_start.value == 1
+                    or self._auto_drive.value == 1
                 ):
 
+                    # Initialize continuous control
                     self._on = 1
-                    self._encoder.zero()
+
+                    # Transition to State 3
                     self._state = self._S3_continuous_control
 
             #------------------------------------------------
@@ -139,12 +195,18 @@ class TaskMotor:
                     # Disable the motor
                     self._motor.disable()
 
+                    # Reset motor velocity command
+                    self._desired_vel.value = 0
+
                     # Reset motor command variables
                     self._effort.value = 0
                     self._motor.set_effort(0)
                     self._V_sat.value = 0
                     self._command = 0
                     self._motor_supply_voltage = 0
+
+                    # Reset the PI controller
+                    self._closedloop.reset()
 
                     # Signal that data collection has finished
                     self._print_flag.value = 1
@@ -170,9 +232,16 @@ class TaskMotor:
                     # Reset the controller so that the accumulated error from previous trials doesn't carry over
                     self._closedloop.reset()
 
-                    # Reset the observer for a new independent run
+                    # Update encoder measurements
                     self._encoder.update()
-                    self._observer.reset(self._encoder.get_position())
+
+                    # Publish initial encoder measurements
+                    self._actual_pos.value = self._encoder.get_position()
+                    self._actual_vel.value = self._encoder.get_velocity()
+
+                    # Reset the observer for a new independent run
+                    if self._USE_OBSERVER:
+                        self._observer.reset(self._actual_pos.value)
 
                     # Reset shared voltage command
                     self._V_sat.value = 0
@@ -215,9 +284,12 @@ class TaskMotor:
                     self._motor_velocity = self._encoder.get_velocity()
 
                     # Get the current estimated observer states
-                    self._observer_velocity = self._observer.get_velocity()
-                    self._observer_position = self._observer.get_position()
-                    self._observer_disturbance = self._observer.get_disturbance()
+                    # self._observer_velocity = self._observer.get_velocity()
+                    # self._observer_position = self._observer.get_position()
+                    # self._observer_disturbance = self._observer.get_disturbance()
+
+                    if self._USE_OBSERVER:
+                        self._observer_velocity = self._observer.get_velocity()
 
                     if self._data_count_continuous.value < self._rows:
 
@@ -240,9 +312,14 @@ class TaskMotor:
                         # Increment data count
                         self._data_count_continuous.value += 1
 
-                    # Return actual velocity
-                    self._actual_vel.value = self._motor_velocity
                     #................................................
+                    # Publish actual encoder measurements
+
+                    # Actual angular velocity [rad/s]
+                    self._actual_vel.value = self._motor_velocity
+
+                    # Actual angular position [rad]
+                    self._actual_pos.value = self._encoder_position
 
                     #................................................
                     # Discrete PI Motor Controller
@@ -281,7 +358,10 @@ class TaskMotor:
                     self._motor_supply_voltage = self._observer_voltage
 
                     # Predict the observer states for the next sample
-                    self._observer.update(self._observer_voltage, self._encoder_position)
+                    if self._USE_OBSERVER:
+                        self._observer.update(
+                        self._observer_voltage,
+                        self._encoder_position)
 
                     #................................................
                     

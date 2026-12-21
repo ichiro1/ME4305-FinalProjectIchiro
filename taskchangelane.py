@@ -49,7 +49,7 @@ class TaskChangeLane:
 
         #///
         # distance between lines in mm, given to us as d = 0.200 m = 200 mm
-        self._d = 180  # mm
+        self._d = 175  # mm
         #///
         # Wheel radius = 35 mm = 0.035 m
         self._r = 35  # mm
@@ -59,7 +59,7 @@ class TaskChangeLane:
 
         # If left lane change then self._sigma = 1
         # If right lane change, then self._sigma = -1
-        self._sigma = 1
+        self._sigma = -1
         # Choose desired yaw rate of the turn
         # Later can make desired_yaw_rate a parameter that gets passed into the task
         self._desired_yaw_rate = 30 * (pi/180)   # rad
@@ -304,4 +304,3 @@ class TaskChangeLane:
 
             #------------------------------------------------           
             yield self._state
-

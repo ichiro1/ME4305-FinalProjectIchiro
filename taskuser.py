@@ -29,57 +29,60 @@ class TaskUser:
     def __init__(self, print_flag_port, print_flag_starboard, print_flag_both, rows_port, rows_starboard, ser_VCP, 
                  desired_vel_port, desired_vel_starboard, K_i_starboard, K_p_starboard, K_i_port, K_p_port, K_line_p, K_change_p, 
                  PERIOD_PORT, PERIOD_STARBOARD, PERIOD_TASKUSER, PERIOD_TASKLINE, RUNTIME, COLUMNS, line_following, 
-                 change_lane, stop_continuous, end_check, base_velocity,
-                 collect_line_array, data_count_line, COLUMNS_LINE, ROWS_LINE, cup_start):
+                 change_lane, stop_continuous, end_check, base_velocity, collect_line_array, data_count_line, COLUMNS_LINE, ROWS_LINE, cup_start,
+                 k_cup_p, garage_start, k_garage_p,cup_done, garage_done):
 
-        # Attributes
-        self._print_flag_port = print_flag_port
-        self._print_flag_starboard = print_flag_starboard
-        self._rows_port = rows_port
-        self._rows_starboard = rows_starboard
-        # This is the serial port so that .ser can be used and read from
-        self._ser_VCP = ser_VCP          
-        self._cup_start = cup_start                          
-
-        # Both Attributes
-        self._print_flag_both = print_flag_both
-        self._line_following = line_following
-        self._change_lane = change_lane
-        self._end_check = end_check
+        #.................................................
+        # General Attributes
+        self._PERIOD_PORT = PERIOD_PORT
+        self._PERIOD_STARBOARD = PERIOD_STARBOARD
+        self._PERIOD_TASKUSER = PERIOD_TASKUSER
+        self._PERIOD_TASKLINE = PERIOD_TASKLINE
+        self._RUNTIME = RUNTIME
         self._stop_continuous = stop_continuous
+        self._base_velocity = base_velocity
+        self._desired_vel_port = desired_vel_port 
+        self._desired_vel_starboard = desired_vel_starboard 
+        self._ser_VCP = ser_VCP 
 
-        # Gain variables
+        #.................................................
+        # Gain Attributes
         self._K_i_port = K_i_port
         self._K_p_port = K_p_port
         self._K_i_starboard = K_i_starboard
         self._K_p_starboard = K_p_starboard
         self._K_line_p = K_line_p
-        self._base_velocity = base_velocity
         self._K_change_p = K_change_p
+        self._k_cup_p = k_cup_p
+        self._k_garage_p = k_garage_p
 
-        # Period variables for the labels
-        self._PERIOD_PORT = PERIOD_PORT
-        self._PERIOD_STARBOARD = PERIOD_STARBOARD
-        self._PERIOD_TASKUSER = PERIOD_TASKUSER
-        self._PERIOD_TASKLINE = PERIOD_TASKLINE
-
-        # Duration/ Runtime variable for the labels
-        self._RUNTIME = RUNTIME
-
-        # Column constant that is set in main
+        #.................................................
+        # Data Collection Attributes
+        self._print_flag_port = print_flag_port
+        self._print_flag_starboard = print_flag_starboard
+        self._rows_port = rows_port
+        self._rows_starboard = rows_starboard
+        self._print_flag_both = print_flag_both
         self._COLUMNS = COLUMNS
-
-        # line sensor data collection
         self._collect_line_array = collect_line_array
         self._data_count_line = data_count_line
         self._COLUMNS_LINE = COLUMNS_LINE
         self._ROWS_LINE = ROWS_LINE
 
-        # This is the integer that will be storing the port desired velocity
-        self._desired_vel_port = desired_vel_port 
-        # This is the integer that will be storing the starboard desired velocity                       
-        self._desired_vel_starboard = desired_vel_starboard                        
+        #.................................................
+        # Line Following/Lane Change Attributes
+        self._line_following = line_following
+        self._change_lane = change_lane
+        self._end_check = end_check
 
+        #.................................................
+        # Cup/Garage Attributes
+        self._cup_start = cup_start
+        self._cup_done = cup_done
+        self._garage_start = garage_start
+        self._garage_done = garage_done
+
+        #.................................................
         # Identify States with their Values
         self._S0_init = 0
         self._S1_wait = 1
@@ -141,7 +144,9 @@ class TaskUser:
                     "x": ">: x",
                     "X": ">: X",
                     "f": ">: f",
-                    "F": ">: F"
+                    "F": ">: F",
+                    "g": ">: g",
+                    "G": ">: G"
                 }
 
                 # Make the print help menu list
@@ -161,12 +166,14 @@ class TaskUser:
                                         "Select i or I to enter integral gain value          ",
                                         "Select l or L to enter line following gain value    ",
                                         "Select c or C to enter change lane gain value       ",
-                                        "Select f or F to enter cup heading gain value       "]
+                                        "Select f or F to enter cup heading gain value       ",
+                                        "Select g or G to enter garage gain value            "]
 
                 # Make the both menu list
                 self._both_menu_list = ["Continuous Control Menu                             ",
                                         "Select l or L to go into line following mode        ",
                                         "Select c or C to go into change lane mode           ",
+                                        "Select g or G to go into garage mode                ",
                                         "Select f or F to go into cup pushing mode           ",
                                         "Select x or X to terminate the program              ",]
 
@@ -525,6 +532,12 @@ class TaskUser:
                             self._selected_gain = "K_change_p"
                             self._state = self._S9_set_gain
 
+                        # Garage heading gain selected
+                        elif char_in in ("g", "G"):
+
+                            self._selected_gain = "k_garage_p"
+                            self._state = self._S9_set_gain
+
                         # Cup heading gain selected
                         elif char_in in ("f", "F"):
 
@@ -537,7 +550,7 @@ class TaskUser:
 
                         else:
 
-                            print("Invalid selection. Enter P, I, L, or C.")
+                            print("Invalid selection. Enter P, I, L, C, G, or F.")
 
                         # Prepare numeric entry after a valid selection
                         if self._state == self._S9_set_gain:
@@ -637,6 +650,11 @@ class TaskUser:
 
                                     self._K_change_p.value = desired_gain_input
 
+                                # Update garage heading gain
+                                elif self._selected_gain == "k_garage_p":
+
+                                    self._k_garage_p.value = desired_gain_input
+
                                 # Update cup heading gain
                                 elif self._selected_gain == "k_cup_p":
 
@@ -700,26 +718,52 @@ class TaskUser:
                         self._cup_start.value = 0
                         self._state_10_run = 1
 
+                    elif char_in in ("g", "G"):
+                        self._stop_continuous.value = 0
+                        self._line_following.value = 0
+                        self._change_lane.value = 0
+                        self._end_check.value = 0
+                        self._cup_start.value = 0
+                        self._garage_start.value = 1
+                        self._state_10_run = 1
+
                     elif char_in in ("f", "F"):
                         self._stop_continuous.value = 0
                         self._line_following.value = 0
                         self._change_lane.value = 0
-                        self._end_check.value = 1
+                        self._end_check.value = 0
                         self._cup_start.value = 1
                         self._state_10_run = 1
 
-                    elif char_in in ("x", "X") and self._state_10_run == 1:
+                    # elif char_in in ("x", "X") and self._state_10_run == 1:
+                    #     self._stop_continuous.value = 1
+                    #     self._line_following.value = 0
+                    #     self._change_lane.value = 0
+                    #     self._cup_start.value = 0
+                    #     self._end_check.value = 0
+                    #     self._garage_start.value = 0    
+
+                    # elif char_in in ("x", "X") and self._state_10_run == 0:
+                    #     print("No run commenced, going to back to State 1")
+                    #     print("Press h for the help menu to see valid input options")
+                    #     self._both_menu_count = 0
+                    #     self._state = self._S1_wait
+                    elif char_in in ("x", "X"):
+
+                        # Stop all navigation tasks
                         self._stop_continuous.value = 1
                         self._line_following.value = 0
                         self._change_lane.value = 0
                         self._cup_start.value = 0
+                        self._garage_start.value = 0
                         self._end_check.value = 0
 
-                    elif char_in in ("x", "X") and self._state_10_run == 0:
-                        print("No run commenced, going to back to State 1")
-                        print("Press h for the help menu to see valid input options")
-                        self._both_menu_count = 0
-                        self._state = self._S1_wait
+                        # Clear motor velocity commands
+                        self._desired_vel_port.value = 0
+                        self._desired_vel_starboard.value = 0
+
+                        # Exit program
+                        self._state = self._S6_exit
                 #................................................
 
                 #................................................
