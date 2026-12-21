@@ -140,6 +140,14 @@ The repository also describes a closed-loop controller, an observer, and separat
 
 Add the official run and additional trial recordings here, with captions identifying the completed checkpoints, cup result, penalties, and any observed limitations. Updated task diagrams, state diagrams, and plots can also be added to show how the final firmware operated.
 
+Trial Runs:
+
+Trial 1:
+
+Trial 2:
+
+Trial 3:
+
 ## Project files
 
 The [repository](https://github.com/ichiro1/ME4305-FinalProjectIchiro) contains the robot code, sensor and motor drivers, calibration files, and earlier lab diagrams. The README includes the team's hardware, startup, and calibration notes; verify the startup procedure against the final robot configuration before operating it.
