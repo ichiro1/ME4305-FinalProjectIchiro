@@ -12,18 +12,21 @@ PLEASE look at the finalTestBranch fork for the most up-to-date files to use to 
 
 To run the programs, the robot must have these files to be flashed onto it:
 
-  ME4305_Encoder_Class.py
-  ME4305_Motor_class.py
-  bumpsensor.py
-  closedloop.py
-  main.py
-  observer.py
-  taskauto.py
-  taskchangelane.py
-  taskcup.py
-  taskgarage.py
-  taskline.pytaskmotor.py
-  taskuser.py
+<ul>
+  <li>ME4305_Encoder_Class.py</li>
+  <li>ME4305_Motor_class.py</li>
+  <li>bumpsensor.py</li>
+  <li>closedloop.py</li>
+  <li>main.py</li>
+  <li>observer.py</li>
+  <li>taskauto.py</li>
+  <li>taskchangelane.py</li>
+  <li>taskcup.py</li>
+  <li>taskgarage.py</li>
+  <li>taskline.pytaskmotor.py</li>
+  <li>taskuser.py</li>
+</ul>
+  
 
 Ensure that all of these programs are in the same file directory, and flash the programs. The aside from the files in finalTestBranch directly required to run the program, the remaining files are those that have accumulated from the testing and different assignments necessary for other lab portions or to troubleshoot and test specific parts.
 
@@ -41,3 +44,5 @@ Before letting PuTTy execute, once the USB is plugged into the Nucleo board (top
 The wiring diagram for the Encoders, Motor Drivers, IMU Sensors, and Limit Switches are provided in the main branch. Use this as a reference on how to wire up the rest of the program. Shown below (and found in docs/assets/images) is the Pinout diagram for all of the necessary wires required to get the program up and running.
 
 <img src="docs/assets/images/pinoutDiagram.png" alt="Pinout">
+
+Place the robot at the CP#0 section on the game-track. Press the on button to simply turn on the robot, and it will begin after around a 5 second delay or so. 
