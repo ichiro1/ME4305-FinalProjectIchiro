@@ -58,7 +58,7 @@ The sequence describes the team's documented strategy. The official recording an
 
 The application separates communication, sensing, motor control, and course behaviors into tasks. The project README describes `TaskAuto` as coordinating behaviors through flags, while the motor tasks handle motor and encoder access. Line following, lane changes, garage navigation, and the cup maneuver each have their own task responsibilities.
 
-<img src="{{ '/assets/images/CloseLoopDiagram.png' | relative_url }}" alt="CLD">
+<img src="{{ '/assets/images/ClosedLoopDiagram.png' | relative_url }}" alt="CLD">
 
 
 | Component | Role described in the project README |
@@ -140,10 +140,13 @@ The line sensor helps guide the robot along marked sections, while the encoders 
 
 The repository also describes a closed-loop controller, an observer, and separate calibration files for the line sensor and IMU. For exact feedback equations, gains, task timing, and state transitions, consult the firmware version used for the run.
 
+Lastly, we noticed that whenever the line was lost after CP#2, that the program sometimes does not detect any change, and continued to move forward, bumping directly into the wall of the garage. This may be explained by not having the sufficient thresholds required for read.VCP() to run properly, preventing the program from ever switching to the next task at hand. This can also be explained by the lighting differences during the time of day, which may have reduced the overall reflectivity of the line sensor. Lastly, these issues can also be pertaining to the strength and lifespan of the batteries, which may have caused the programs to run more sluggishly, or not have the necessary power to ensure that everything worked. 
+
 
 ## Demonstration and evidence
-
-Add the official run and additional trial recordings here, with captions identifying the completed checkpoints, cup result, penalties, and any observed limitations. Updated task diagrams, state diagrams, and plots can also be added to show how the final firmware operated.
+With these particular videos, pay particular attention to the driving movements of the robots whenever the line is lost, or whenever lines converge.
+It can be observed that the robot moves back and forth extremely quickly whenever the lines converge near the circle, and toward CP#7. 
+Additionally, the slalom portion around CP#6 is rather jittery, which could mean that better tuning could solve this issue. 
 
 Trial Runs:
 
