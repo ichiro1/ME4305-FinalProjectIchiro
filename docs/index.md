@@ -7,8 +7,7 @@ title: Autonomous Romi
   <img src="{{ '/assets/images/romi1.webp' | relative_url }}" alt="Romi robot with its controller and wiring">
   <img src="{{ '/assets/images/romi2.webp' | relative_url }}" alt="Romi robot showing its bump sensor assembly">
   <img src="{{ '/assets/images/romi3.webp' | relative_url }}" alt="Romi robot showing its chassis and sensors">
-  <img src="{{ '/assets/images/FSM1.png' | relative_url }}" alt="FSM1">
-  <img src="{{ '/assets/images/FSM2.png' | relative_url }}" alt="FSM2">
+
 </div>
 
   Final Code Project for Mechatronics 2 (ME4305)
@@ -44,6 +43,9 @@ TaskChangeLane: This task owns the IMU driver. This is where the IMU sensor cont
 TaskGarage: Comes after losing the linefollow, wwns the specific combination of steps required to navigate through the metal garage area after CP#2. Includes encoder-based 90 degree turns, and a Limit Switch Bump.
 TaskCup: Task comes sequentially after TaskGarage. Includes sensing to detect lines, push cup to certain amount, back up, and return back to line follow for slalom.
 TaskAuto: Task owns several different booleans (flags) that are set and cleared in succession to tell the robot which part of the course they are in, and what other taskstate to run after main. 
+
+<img src="{{ '/assets/images/FSM1.png' | relative_url }}" alt="FSM1">
+<img src="{{ '/assets/images/FSM2.png' | relative_url }}" alt="FSM2">
 
 ## Drivers:
 
@@ -143,10 +145,19 @@ Add the official run and additional trial recordings here, with captions identif
 Trial Runs:
 
 Trial 1:
+<div style="aspect-ratio: 16 / 9; width: 100%;">
+  <iframe width="560" height="315" src="https://www.youtube.com/embed/Vb5yWLjpk84?si=CWkZnVkI_F0ek9QJ" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
 
 Trial 2:
+<div style="aspect-ratio: 16 / 9; width: 100%;">
+  <iframe width="560" height="315" src="https://www.youtube.com/embed/6O93HktvjyI?si=pC-90Tt26xW2sK07" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
 
 Trial 3:
+<div style="aspect-ratio: 16 / 9; width: 100%;">
+  <iframe width="560" height="315" src="https://www.youtube.com/embed/W8_pO1VIoEE?si=HTgEWBuXOYTTYTk2" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
 
 ## Project files
 
